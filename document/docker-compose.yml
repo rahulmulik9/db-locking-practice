@@ -1,0 +1,16 @@
+name: db-practice-locking
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: db_practice_locking
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres   # only for local practice
+    ports:
+      - "5433:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+
+volumes:
+  db-data:
