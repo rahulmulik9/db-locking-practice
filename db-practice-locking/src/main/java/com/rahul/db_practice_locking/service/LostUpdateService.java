@@ -6,6 +6,7 @@ import com.rahul.db_practice_locking.repository.LostUpdateRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 @RequiredArgsConstructor
@@ -14,6 +15,7 @@ public class LostUpdateService {
     private static final Long PRIYA_ID = 1L;
 
     private final LostUpdateRepository lostUpdateRepository;
+    private final TransactionTemplate transactionTemplate;
 
     // ===== PROBLEM: LOST UPDATE =====
 
@@ -73,5 +75,44 @@ public class LostUpdateService {
         Employee employee = lostUpdateRepository.findById(PRIYA_ID).orElseThrow();
         Thread.sleep(1000);
         lostUpdateRepository.addRaise(employee.getId(), raise);
+    }
+
+
+    // ===== FIX 2: PESSIMISTIC LOCK =====
+
+    //Scenario : HR and Manager update the same salary at the same time
+    //Fix : lock the row when reading it, and keep the lock until the save is committed
+    //What will happen : the second user waits at the read, then gets the latest salary
+    //Result : both raises are saved, but the second user waits
+    @SneakyThrows
+    public SalaryResponse fixLostUpdateWithPessimisticLock() {
+        Employee priya = lostUpdateRepository.findById(PRIYA_ID).orElseThrow();
+        priya.setSalary(50000);
+        lostUpdateRepository.save(priya);
+
+        Thread hr = new Thread(() -> giveRaiseWithPessimisticLock(5000), "hr");
+        Thread manager = new Thread(() -> giveRaiseWithPessimisticLock(2000), "manager");
+        hr.start();
+        manager.start();
+        hr.join();
+        manager.join();
+
+        Integer actual = lostUpdateRepository.findById(PRIYA_ID).orElseThrow().getSalary();
+        return new SalaryResponse(50000, 57000, actual);
+    }
+
+
+    //Runs in one transaction. findByIdWithLock locks the row until that transaction commits or rolls back
+    private void giveRaiseWithPessimisticLock(Integer raise) {
+        transactionTemplate.executeWithoutResult(status -> {
+            Employee employee = lostUpdateRepository.findByIdWithLock(PRIYA_ID).orElseThrow();
+            try {
+                Thread.sleep(1000);
+            } catch (InterruptedException e) {
+                throw new RuntimeException(e);
+            }
+            employee.setSalary(employee.getSalary() + raise);
+            lostUpdateRepository.save(employee);
+        });
     }
 }

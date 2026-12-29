@@ -25,3 +25,25 @@ update employee set salary = 52000 where id = 1;
 ```sql
 update employee set salary = salary + 2000 where id = 1;
 ```
+
+
+---
+
+---
+
+---
+## Note: Pessimistic lock
+
+- `findByIdWithLock()` locks the row when we read it.
+- `transactionTemplate.executeWithoutResult` keeps the transaction open until the block completes.
+- The lock is released when the transaction commits or rolls back, not at `save()`.
+- The second thread waits at the read, then gets the latest salary.
+
+**50,000 → 55,000 → 57,000**
+
+**Trade-off:** the second user has to wait, so keep the transaction short.
+---
+
+---
+
+---
