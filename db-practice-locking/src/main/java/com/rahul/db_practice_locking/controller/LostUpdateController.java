@@ -28,4 +28,12 @@ public class LostUpdateController {
     public SalaryResponse fixLostUpdateWithAtomicUpdate() {
         return lostUpdateService.fixLostUpdateWithAtomicUpdate();
     }
+
+
+    // http://localhost:8080/lost-update/fix/optimistic
+    // {"before":50000,"expected":57000,"actual":55000}  actual can also be 52000, the other user gets an error
+    @GetMapping("/fix/optimistic")
+    public SalaryResponse fixLostUpdateWithOptimisticLock() {
+        return lostUpdateService.fixLostUpdateWithOptimisticLock();
+    }
 }

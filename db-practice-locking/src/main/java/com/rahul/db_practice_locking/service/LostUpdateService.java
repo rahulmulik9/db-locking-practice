@@ -2,7 +2,9 @@ package com.rahul.db_practice_locking.service;
 
 import com.rahul.db_practice_locking.dto.SalaryResponse;
 import com.rahul.db_practice_locking.entity.Employee;
+import com.rahul.db_practice_locking.entity.VersionedEmployee;
 import com.rahul.db_practice_locking.repository.LostUpdateRepository;
+import com.rahul.db_practice_locking.repository.VersionedEmployeeRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import org.springframework.stereotype.Service;
@@ -16,6 +18,7 @@ public class LostUpdateService {
 
     private final LostUpdateRepository lostUpdateRepository;
     private final TransactionTemplate transactionTemplate;
+    private final VersionedEmployeeRepository versionedEmployeeRepository;
 
     // ===== PROBLEM: LOST UPDATE =====
 
@@ -114,5 +117,37 @@ public class LostUpdateService {
             employee.setSalary(employee.getSalary() + raise);
             lostUpdateRepository.save(employee);
         });
+    }
+
+
+    // ===== FIX 3: OPTIMISTIC LOCK =====
+
+    //Scenario : HR and Manager update the same salary at the same time
+    //Fix : @Version checks that nobody changed the row after we read it
+    //What will happen : the first save works, the second save gets an error
+    //Result : no silent overwrite, but the second raise must be tried again
+    @SneakyThrows
+    public SalaryResponse fixLostUpdateWithOptimisticLock() {
+        VersionedEmployee priya = versionedEmployeeRepository.findById(PRIYA_ID).orElseThrow();
+        priya.setSalary(50000);
+        versionedEmployeeRepository.save(priya);
+
+        Thread hr = new Thread(() -> giveRaiseWithOptimisticLock(5000), "hr");
+        Thread manager = new Thread(() -> giveRaiseWithOptimisticLock(2000), "manager");
+        hr.start();
+        manager.start();
+        hr.join();
+        manager.join();
+
+        Integer actual = versionedEmployeeRepository.findById(PRIYA_ID).orElseThrow().getSalary();
+        return new SalaryResponse(50000, 57000, actual);
+    }
+
+    @SneakyThrows
+    private void giveRaiseWithOptimisticLock(Integer raise) {
+        VersionedEmployee employee = versionedEmployeeRepository.findById(PRIYA_ID).orElseThrow();
+        Thread.sleep(1000);
+        employee.setSalary(employee.getSalary() + raise);
+        versionedEmployeeRepository.save(employee);
     }
 }

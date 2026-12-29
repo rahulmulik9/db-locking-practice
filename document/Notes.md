@@ -47,3 +47,79 @@ update employee set salary = salary + 2000 where id = 1;
 ---
 
 ---
+
+## Note: Optimistic lock
+
+- `@Version` adds a version number to each row. No lock is held while working.
+- The save checks the version: `where id = ? and version = ?`.
+- When someone saves first, the version also changes, for example from 1 to 2.
+- If another user still has the old copy with version 1, their save finds no matching row. They get `ObjectOptimisticLockingFailureException`.
+- This stops the silent overwrite, but the second user must try again.
+
+**Trade-off:** nobody waits while working, but the second user gets an error and has to repeat the work.
+---
+
+---
+
+---
+
+---
+
+---
+
+---
+
+---
+
+---
+
+---
+
+---
+
+---
+
+---
+
+---
+
+---
+
+---
+
+---
+
+---
+
+---
+
+---
+
+---
+
+---
+
+---
+
+---
+
+---
+
+---
+
+---
+
+---
+
+---
+
+---
+
+---
+
+---
+
+---
+
+---
+
