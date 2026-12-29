@@ -43,4 +43,35 @@ public class LostUpdateService {
         employee.setSalary(employee.getSalary() + raise);
         lostUpdateRepository.save(employee);
     }
+
+
+    // ===== FIX 1: ATOMIC UPDATE =====
+
+    //Scenario : HR and Manager update the same salary at the same time
+    //Fix : the database calculates the new salary, not Java
+    //What will happen : the second update waits, then adds to the latest salary
+    //Result : both raises are saved
+    @SneakyThrows
+    public SalaryResponse fixLostUpdateWithAtomicUpdate() {
+        Employee priya = lostUpdateRepository.findById(PRIYA_ID).orElseThrow();
+        priya.setSalary(50000);
+        lostUpdateRepository.save(priya);
+
+        Thread hr = new Thread(() -> giveRaiseWithAtomicUpdate(5000), "hr");
+        Thread manager = new Thread(() -> giveRaiseWithAtomicUpdate(2000), "manager");
+        hr.start();
+        manager.start();
+        hr.join();
+        manager.join();
+
+        Integer actual = lostUpdateRepository.findById(PRIYA_ID).orElseThrow().getSalary();
+        return new SalaryResponse(50000, 57000, actual);
+    }
+
+    @SneakyThrows
+    private void giveRaiseWithAtomicUpdate(Integer raise) {
+        Employee employee = lostUpdateRepository.findById(PRIYA_ID).orElseThrow();
+        Thread.sleep(1000);
+        lostUpdateRepository.addRaise(employee.getId(), raise);
+    }
 }

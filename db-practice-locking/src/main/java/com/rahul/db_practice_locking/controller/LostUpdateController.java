@@ -20,4 +20,12 @@ public class LostUpdateController {
         // {"before":50000,"expected":57000,"actual":52000}  actual can also be 55000
         return lostUpdateService.createLostUpdateProblem();
     }
+
+
+    // http://localhost:8080/lost-update/fix/atomic
+    // {"before":50000,"expected":57000,"actual":57000}
+    @GetMapping("/fix/atomic")
+    public SalaryResponse fixLostUpdateWithAtomicUpdate() {
+        return lostUpdateService.fixLostUpdateWithAtomicUpdate();
+    }
 }
