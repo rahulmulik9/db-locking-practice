@@ -56,4 +56,48 @@ public class LockWaitService {
             lockWaitRepository.save(employee);
         });
     }
+
+
+
+    // ===== FIX: LOCK TIMEOUT =====
+
+    //Scenario : HR locks the row and works for 10 seconds, then the Manager wants the same row
+    //Fix : wait at most 2 seconds for the lock
+    //What will happen : the Manager gets an error after 2 seconds
+    //Result : nobody waits forever, but the Manager must try again later
+    @SneakyThrows
+    public LockWaitResponse fixLockWaitWithTimeout() {
+        Employee priya = lockWaitRepository.findById(PRIYA_ID).orElseThrow();
+        priya.setSalary(50000);
+        lockWaitRepository.save(priya);
+
+        Thread hr = new Thread(() -> giveRaiseWithLockTimeout(5000, 10000), "hr");
+        Thread manager = new Thread(() -> giveRaiseWithLockTimeout(2000, 0), "manager");
+        hr.start();
+        Thread.sleep(500);
+
+        long start = System.currentTimeMillis();
+        manager.start();
+        manager.join();
+        long managerWaitMillis = System.currentTimeMillis() - start;
+        hr.join();
+
+        Integer actual = lockWaitRepository.findById(PRIYA_ID).orElseThrow().getSalary();
+        return new LockWaitResponse(50000, 57000, actual, managerWaitMillis);
+    }
+
+    //setLockTimeout works only for this transaction, so it must run before findByIdWithLock
+    private void giveRaiseWithLockTimeout(Integer raise, long workMillis) {
+        transactionTemplate.executeWithoutResult(status -> {
+            lockWaitRepository.setLockTimeout();
+            Employee employee = lockWaitRepository.findByIdWithLock(PRIYA_ID).orElseThrow();
+            try {
+                Thread.sleep(workMillis);
+            } catch (InterruptedException e) {
+                throw new RuntimeException(e);
+            }
+            employee.setSalary(employee.getSalary() + raise);
+            lockWaitRepository.save(employee);
+        });
+    }
 }

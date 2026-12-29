@@ -20,4 +20,11 @@ public class LockWaitController {
     public LockWaitResponse createLockWaitProblem() {
         return lockWaitService.createLockWaitProblem();
     }
+
+    // http://localhost:8080/lock-wait/fix/timeout
+    // {"before":50000,"expected":57000,"actual":55000,"managerWaitMillis":2000}  the Manager gets an error
+    @GetMapping("/fix/timeout")
+    public LockWaitResponse fixLockWaitWithTimeout() {
+        return lockWaitService.fixLockWaitWithTimeout();
+    }
 }
