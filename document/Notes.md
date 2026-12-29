@@ -1,4 +1,4 @@
-# Two users update the same salary
+# Notes: two users update the same salary
 
 Priya's salary is 50,000. HR adds 5,000 and the Manager adds 2,000 at the same time. The correct salary is 57,000.
 
@@ -9,6 +9,7 @@ Priya's salary is 50,000. HR adds 5,000 and the Manager adds 2,000 at the same t
 | 3. Optimistic lock | Nobody waits while working | Second user gets an error |
 | 4. Retry | Second user's raise is saved | Work is repeated |
 | 5. Lock wait | Not a fix. It is the problem from note 2 | No time limit on the wait |
+| 6. Lock timeout | Nobody waits forever | Second user gets an error |
 
 ---
 
@@ -140,9 +141,33 @@ for (int attempt = 1; attempt <= 3; attempt++) {
 
 ---
 
+## 6. Lock timeout
+
+```java
+@Modifying
+@Query(value = "set local lock_timeout = '2s'", nativeQuery = true)
+void setLockTimeout();
+```
+
+- We call `setLockTimeout()` before `findByIdWithLock()`, in the same transaction.
+- The second thread waits **at most 2 seconds** for the lock.
+- If the lock is released within 2 seconds, it gets the lock immediately and continues.
+- If not, it gets an error and stops waiting. It does not try again by itself.
+- The limit is only for waiting. The first thread can still work for 10 seconds.
+- `set local` works only for this transaction.
+
+✅ **Fixed:** nobody waits forever.
+
+❌ **New problem:** the second user gets an error, and their raise is not saved. They must try again later.
+
+➡️ **Next:** what happens when two users lock two rows? Deadlock.
+
+---
+
 ## Remember
 
 - **Atomic:** the database calculates.
 - **Pessimistic:** the second user **waits**.
 - **Optimistic:** the second user gets an **error**, so we retry.
 - `@Lock` takes the lock, and the transaction keeps it.
+- **Lock timeout:** wait at most 2 seconds, then get an error.
