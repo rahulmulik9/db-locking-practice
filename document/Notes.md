@@ -63,6 +63,17 @@ update employee set salary = salary + 2000 where id = 1;
 
 ---
 
+## Note: Retry after an optimistic lock failure
+
+- With an optimistic lock, the second user's save fails because their version is old.
+- The fix is to do the whole flow again: read, calculate and save.
+- Calling only `save()` again with the same object fails, because it still has the old version.
+- Limit the retries, for example to 3 tries, then show the error.
+
+**50,000 → 55,000 → 57,000**
+
+**Trade-off:** the work is repeated. If conflicts happen often, use an atomic update or a pessimistic lock.
+
 ---
 
 ---
