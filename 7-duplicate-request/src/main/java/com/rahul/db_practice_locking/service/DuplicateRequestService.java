@@ -39,4 +39,34 @@ public class DuplicateRequestService {
     }
 
 
+
+    // ===== FIX: IDEMPOTENCY KEY =====
+
+    //Scenario : HR gives Priya one raise of 5,000, but double-clicks Save, so the same request comes twice
+    //Fix : both clicks send the same key, and we save the key together with the raise
+    //What will happen : the second click finds its key already saved, so the raise is skipped
+    //Result : the raise is added only once
+    public SalaryResponse fixDuplicateRequestWithIdempotencyKey() {
+        Employee priya = duplicateRequestRepository.findById(PRIYA_ID).orElseThrow();
+        priya.setSalary(50000);
+        duplicateRequestRepository.save(priya);
+
+        String requestKey = UUID.randomUUID().toString();   //made once, when the screen opens
+
+        giveRaiseWithIdempotencyKey(5000, requestKey);   //first click
+        giveRaiseWithIdempotencyKey(5000, requestKey);   //second click, the same key
+
+        Integer actual = duplicateRequestRepository.findById(PRIYA_ID).orElseThrow().getSalary();
+        return new SalaryResponse(50000, 55000, actual);
+    }
+
+    private void giveRaiseWithIdempotencyKey(Integer raise, String requestKey) {
+        transactionTemplate.executeWithoutResult(status -> {
+            int saved = duplicateRequestRepository.saveRequestKey(requestKey);
+            if (saved == 0) {   //this request was already processed, so stop here
+                return;
+            }
+            duplicateRequestRepository.addRaise(PRIYA_ID, raise);
+        });
+    }
 }

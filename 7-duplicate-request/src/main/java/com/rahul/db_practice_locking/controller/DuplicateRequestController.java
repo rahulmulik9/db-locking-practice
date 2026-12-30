@@ -21,4 +21,11 @@ public class DuplicateRequestController {
         return duplicateRequestService.createDuplicateRequestProblem();
     }
 
+    // http://localhost:8080/duplicate-request/fix/idempotency-key
+    // {"before":50000,"expected":55000,"actual":55000}
+    @GetMapping("/fix/idempotency-key")
+    public SalaryResponse fixDuplicateRequestWithIdempotencyKey() {
+        return duplicateRequestService.fixDuplicateRequestWithIdempotencyKey();
+    }
+
 }
