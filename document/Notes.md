@@ -13,6 +13,7 @@ Priya's salary is 50,000. HR adds 5,000 and the Manager adds 2,000 at the same t
 | 7. Deadlock, same lock order | Two users don't block each other | Second user still waits |
 | 8. Connection pool, short transaction | Connections are returned quickly | A failed email can't undo the raise |
 | 9. Stale form, version from the screen | An old screen can't overwrite new data | The user must open the screen again |
+| 10. Duplicate request, idempotency key | A double click gives the raise only once | Old keys must be deleted from time to time |
 
 ---
 
@@ -324,6 +325,69 @@ private void saveScreenWithVersion(Integer newSalary, Long screenVersion) {
 
 ---
 
+## 10. Duplicate request
+
+HR gives Priya **one** raise of 5,000, but double-clicks Save. The same request comes twice. The correct salary is 55,000.
+
+**Problem: the same raise runs two times**
+
+```java
+giveRaise(5000);   // first click:  50,000 → 55,000
+giveRaise(5000);   // second click: 55,000 → 60,000
+```
+
+- Both requests look the same, so the app doesn't know that the second one is a repeat.
+- In our test, the salary was 60,000 with no error, even with the safe atomic update.
+- A lock can't fix this. It only makes the second request wait, and then the raise is added again.
+
+**Fix: both clicks send the same key**
+
+```java
+@Id
+private String requestKey;   // primary key, so the same key can't be saved twice
+```
+
+```java
+@Modifying
+@Query(value = "insert into processed_request (request_key) values (:requestKey) on conflict do nothing", nativeQuery = true)
+int saveRequestKey(@Param("requestKey") String requestKey);
+```
+
+```java
+private void giveRaiseWithIdempotencyKey(Integer raise, String requestKey) {
+    transactionTemplate.executeWithoutResult(status -> {
+        int saved = duplicateRequestRepository.saveRequestKey(requestKey);
+        if (saved == 0) {   // this request was already processed, so stop here
+            return;
+        }
+        duplicateRequestRepository.addRaise(PRIYA_ID, raise);
+    });
+}
+```
+
+- `saveRequestKey()` returns the number of inserted rows: **1** for a new key, **0** if the key is already there.
+- Without `on conflict do nothing`, the second click gets a duplicate key error, not 0.
+- The key and the raise are in one transaction. If the raise fails, the key is rolled back too, so HR can try again.
+- Don't check with `existsById()` first. If both clicks come at the same moment, both can see "no key".
+- In our test, the salary was 55,000.
+
+**Who makes the key?**
+
+- In our app, the controller makes one key with `UUID.randomUUID()`, and one URL call plays both clicks.
+- In real life, each click calls the controller separately. So the browser makes the key once, when the screen opens, and sends it with every click.
+- If the server made a new key on each call, the keys would be different, and the raise would be added twice.
+
+### Don't confuse this with the first problem (lost update)
+
+- **Lost update:** two **different** raises, and one is **missing**. We must save both.
+- **Duplicate request:** the **same** raise comes twice, and one is **extra**. We must save only one.
+
+✅ **Fixed:** the raise is added only once. 50,000 → 55,000
+
+❌ **New problem:** the keys table keeps growing, so old keys must be deleted from time to time.
+
+---
+
 ## Remember
 
 - **Atomic:** the database calculates.
@@ -334,3 +398,4 @@ private void saveScreenWithVersion(Integer newSalary, Long screenVersion) {
 - **Deadlock:** always lock rows in the same order.
 - **Connection pool:** keep transactions short, and do slow work outside them.
 - **Stale form:** send the version to the screen, and compare it when the user saves.
+- **Duplicate request:** send the same key with every repeat, and save the key and the raise together.
