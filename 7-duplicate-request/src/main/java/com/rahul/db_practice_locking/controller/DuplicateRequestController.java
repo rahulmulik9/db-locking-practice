@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/duplicate-request")
@@ -25,7 +26,7 @@ public class DuplicateRequestController {
     // {"before":50000,"expected":55000,"actual":55000}
     @GetMapping("/fix/idempotency-key")
     public SalaryResponse fixDuplicateRequestWithIdempotencyKey() {
-        return duplicateRequestService.fixDuplicateRequestWithIdempotencyKey();
+        String requestKey = UUID.randomUUID().toString();   //in real life, this key comes from the browser
+        return duplicateRequestService.fixDuplicateRequestWithIdempotencyKey(requestKey);
     }
-
 }

@@ -6,7 +6,6 @@ import com.rahul.db_practice_locking.repository.DuplicateRequestRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -46,12 +45,10 @@ public class DuplicateRequestService {
     //Fix : both clicks send the same key, and we save the key together with the raise
     //What will happen : the second click finds its key already saved, so the raise is skipped
     //Result : the raise is added only once
-    public SalaryResponse fixDuplicateRequestWithIdempotencyKey() {
+    public SalaryResponse fixDuplicateRequestWithIdempotencyKey(String requestKey) {
         Employee priya = duplicateRequestRepository.findById(PRIYA_ID).orElseThrow();
         priya.setSalary(50000);
         duplicateRequestRepository.save(priya);
-
-        String requestKey = UUID.randomUUID().toString();   //made once, when the screen opens
 
         giveRaiseWithIdempotencyKey(5000, requestKey);   //first click
         giveRaiseWithIdempotencyKey(5000, requestKey);   //second click, the same key
