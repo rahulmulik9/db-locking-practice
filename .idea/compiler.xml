@@ -7,7 +7,6 @@
         <sourceOutputDir name="target/generated-sources/annotations" />
         <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
         <outputRelativeToContentRoot value="true" />
-        <module name="optimistic-failure" />
       </profile>
     </annotationProcessing>
     <bytecodeTargetLevel>
@@ -16,6 +15,7 @@
       <module name="deadlock" target="17" />
       <module name="lock-wait" target="17" />
       <module name="lost-update" target="17" />
+      <module name="optimistic-failure" target="17" />
     </bytecodeTargetLevel>
   </component>
   <component name="JavacSettings">
