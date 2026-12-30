@@ -1,7 +1,7 @@
 <component name="ProjectRunConfigurationManager">
   <configuration default="false" name="DbPracticeLockingApplication" type="Application" factoryName="Application" nameIsGenerated="true">
     <option name="MAIN_CLASS_NAME" value="com.rahul.db_practice_locking.DbPracticeLockingApplication" />
-    <module name="optimistic-failure" />
+    <module name="duplicate-request" />
     <option name="VM_PARAMETERS" value="-Duser.timezone=Asia/Kolkata" />
     <extension name="coverage">
       <pattern>

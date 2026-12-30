@@ -7,5 +7,6 @@
     <file url="file://$PROJECT_DIR$/4-deadlock/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/5-connection-pool/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/6-stale-form/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/7-duplicate-request/src/main/java" charset="UTF-8" />
   </component>
 </project>

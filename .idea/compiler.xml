@@ -7,6 +7,7 @@
         <sourceOutputDir name="target/generated-sources/annotations" />
         <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
         <outputRelativeToContentRoot value="true" />
+        <module name="duplicate-request" />
       </profile>
     </annotationProcessing>
     <bytecodeTargetLevel>
@@ -23,6 +24,7 @@
       <module name="1-lost-update" options="-parameters" />
       <module name="db-practice-locking" options="-parameters" />
       <module name="deadlock" options="-parameters" />
+      <module name="duplicate-request" options="-parameters" />
       <module name="lock-wait" options="-parameters" />
       <module name="lost-update" options="-parameters" />
       <module name="optimistic-failure" options="-parameters" />
