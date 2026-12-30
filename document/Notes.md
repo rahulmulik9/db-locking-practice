@@ -10,6 +10,8 @@ Priya's salary is 50,000. HR adds 5,000 and the Manager adds 2,000 at the same t
 | 4. Retry | Second user's raise is saved | Work is repeated |
 | 5. Lock wait | Not a fix. It is the problem from note 2 | No time limit on the wait |
 | 6. Lock timeout | Nobody waits forever | Second user gets an error |
+| 7. Deadlock, same lock order | Two users don't block each other | Second user still waits |
+| 8. Connection pool, short transaction | Connections are returned quickly | A failed email can't undo the raise |
 
 ---
 
@@ -18,7 +20,7 @@ Priya's salary is 50,000. HR adds 5,000 and the Manager adds 2,000 at the same t
 ```java
 Employee employee = lostUpdateRepository.findById(PRIYA_ID).orElseThrow();
 employee.setSalary(employee.getSalary() + raise);
-lostUpdateRepository.save(employee);
+        lostUpdateRepository.save(employee);
 ```
 
 - Both threads fetch the salary, so both have their own copy of 50,000.
@@ -102,15 +104,15 @@ update versioned_employee set name = ?, salary = ?, version = ? where id = ? and
 
 ```java
 for (int attempt = 1; attempt <= 3; attempt++) {
-    try {
-        giveRaise(raise);
+        try {
+giveRaise(raise);
         return;
-    } catch (ObjectOptimisticLockingFailureException e) {
+                } catch (ObjectOptimisticLockingFailureException e) {
         if (attempt == 3) {
-            throw e;
+        throw e;
         }
-    }
-}
+                }
+                }
 ```
 
 - When the save fails, do everything again: read, calculate and save.
@@ -153,6 +155,7 @@ void setLockTimeout();
 - The second thread waits **at most 2 seconds** for the lock.
 - If the lock is released within 2 seconds, it gets the lock immediately and continues.
 - If not, it gets an error and stops waiting. It does not try again by itself.
+- In our test, the Manager stopped waiting after 2,037 ms, and the salary was 55,000.
 - The limit is only for waiting. The first thread can still work for 10 seconds.
 - `set local` works only for this transaction.
 
@@ -164,6 +167,92 @@ void setLockTimeout();
 
 ---
 
+## 7. Deadlock
+
+Priya and Amit both have 50,000. HR gives both +5,000, and the Manager gives both +2,000.
+
+```java
+giveRaiseToBoth(PRIYA_ID, AMIT_ID, 5000)   // HR
+giveRaiseToBoth(AMIT_ID, PRIYA_ID, 2000)   // Manager, problem
+giveRaiseToBoth(PRIYA_ID, AMIT_ID, 2000)   // Manager, fix
+```
+
+- The first id is the row that is locked first.
+- **Problem:** HR locks Priya and wants Amit. The Manager locks Amit and wants Priya. Both are stuck.
+- PostgreSQL finds the deadlock after about 1 second and cancels one of them. Both of that user's raises are lost.
+- In our test, both salaries were 55,000, so the Manager was cancelled.
+- **Fix:** both lock Priya first, then Amit. The second user waits at Priya and holds nothing.
+
+✅ **Fixed:** no deadlock, and all raises are saved. Both salaries are 57,000.
+
+❌ **New problem:** the second user still waits.
+
+➡️ **Next:** why is waiting costly? Connection pool.
+
+---
+
+## 8. Connection pool
+
+The pool has only 2 connections. HR and the Manager each give a raise and send a slow email (5 seconds). Priya only wants to view her salary.
+
+**Problem: the email is inside the transaction**
+
+```java
+private void giveRaise(Long id, Integer raise) {
+    transactionTemplate.executeWithoutResult(status -> {
+        Employee employee = connectionPoolRepository.findById(id).orElseThrow();
+        employee.setSalary(employee.getSalary() + raise);
+        connectionPoolRepository.save(employee);
+        try {
+            Thread.sleep(5000);  // slow email inside the transaction, so the connection is held for 5 seconds
+        } catch (InterruptedException e) {
+            throw new RuntimeException(e);
+        }
+    });
+}
+```
+
+**Fix: the email is after the transaction**
+
+```java
+@SneakyThrows
+private void giveRaiseWithShortTransaction(Long id, Integer raise) {
+    transactionTemplate.executeWithoutResult(status -> {
+        Employee employee = connectionPoolRepository.findById(id).orElseThrow();
+        employee.setSalary(employee.getSalary() + raise);
+        connectionPoolRepository.save(employee);
+    });                   // transaction commits here, and the connection goes back to the pool
+    Thread.sleep(5000);   // slow email after the transaction, no connection is held
+}
+```
+
+**Priya's view: the third request for a connection (same code in both)**
+
+```java
+private String viewSalary() {
+    try {
+        return "Salary is " + getSalary(PRIYA_ID);
+    } catch (Exception e) {
+        return "Error: no free connection";
+    }
+}
+```
+
+- A transaction keeps its connection until it ends.
+- **Problem:** the email is inside the transaction, so both connections are busy for 5 seconds. Priya's request is the third one. In our test, she got an error after 3,026 ms.
+- **Fix:** send the email after the transaction. In our test, Priya saw her salary in 5 ms.
+- The connection is returned to the pool, not closed.
+- `maximum-pool-size` is how many connections the app can use at once.
+- `connection-timeout` is how long a thread waits for a free connection. `lock_timeout` is how long it waits for a locked row.
+
+✅ **Fixed:** connections are free again in a few milliseconds.
+
+❌ **New problem:** if the email fails, the raise is already saved. The email must be tried again separately.
+
+➡️ **Next:** an old screen overwrites new data. Stale form.
+
+---
+
 ## Remember
 
 - **Atomic:** the database calculates.
@@ -171,3 +260,5 @@ void setLockTimeout();
 - **Optimistic:** the second user gets an **error**, so we retry.
 - `@Lock` takes the lock, and the transaction keeps it.
 - **Lock timeout:** wait at most 2 seconds, then get an error.
+- **Deadlock:** always lock rows in the same order.
+- **Connection pool:** keep transactions short, and do slow work outside them.
