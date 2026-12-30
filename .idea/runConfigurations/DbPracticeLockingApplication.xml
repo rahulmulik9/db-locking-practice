@@ -1,0 +1,16 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="DbPracticeLockingApplication" type="Application" factoryName="Application" nameIsGenerated="true">
+    <option name="MAIN_CLASS_NAME" value="com.rahul.db_practice_locking.DbPracticeLockingApplication" />
+    <module name="deadlock" />
+    <option name="VM_PARAMETERS" value="-Duser.timezone=Asia/Kolkata" />
+    <extension name="coverage">
+      <pattern>
+        <option name="PATTERN" value="com.rahul.db_practice_locking.*" />
+        <option name="ENABLED" value="true" />
+      </pattern>
+    </extension>
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>
