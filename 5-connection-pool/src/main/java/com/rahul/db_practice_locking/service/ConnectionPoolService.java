@@ -49,7 +49,7 @@ public class ConnectionPoolService {
             employee.setSalary(employee.getSalary() + raise);
             connectionPoolRepository.save(employee);
             try {
-                Thread.sleep(5000);  // Keep the thread sleep for 5 sec to pool connection stay active
+                Thread.sleep(5000);  // slow email inside the transaction, so the connection is held for 5 seconds
             } catch (InterruptedException e) {
                 throw new RuntimeException(e);
             }
@@ -109,7 +109,7 @@ public class ConnectionPoolService {
             Employee employee = connectionPoolRepository.findById(id).orElseThrow();
             employee.setSalary(employee.getSalary() + raise);
             connectionPoolRepository.save(employee);
-        });
-        Thread.sleep(5000);   // Keep the thread sleep for 5 sec but pool connection connection is closed above
+        });   //transaction commits here, and the connection goes back to the pool
+        Thread.sleep(5000);   //slow email after the transaction, no connection is held
     }
 }
