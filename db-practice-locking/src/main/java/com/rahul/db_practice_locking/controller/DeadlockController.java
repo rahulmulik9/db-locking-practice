@@ -18,4 +18,12 @@ public class DeadlockController {
     public DeadlockResponse createDeadlockProblem() {
         return deadlockService.createDeadlockProblem();
     }
+
+    //http://localhost:8080/deadlock/fix/same-order
+    //{"before":50000,"expected":57000,"priyaActual":57000,"amitActual":57000}
+    @GetMapping("/deadlock/fix/same-order")
+    public DeadlockResponse fixDeadlockWithSameLockOrder() {
+        return deadlockService.fixDeadlockWithSameLockOrder();
+    }
+
 }
