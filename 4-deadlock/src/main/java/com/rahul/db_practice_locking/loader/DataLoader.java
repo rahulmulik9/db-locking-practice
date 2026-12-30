@@ -17,5 +17,8 @@ public class DataLoader implements CommandLineRunner {
         if (employeeRepository.count() == 0) {
             employeeRepository.save(new Employee("Priya", 50000));
         }
+        if (employeeRepository.count() == 1) {
+            employeeRepository.save(new Employee("Amit", 50000));
+        }
     }
 }

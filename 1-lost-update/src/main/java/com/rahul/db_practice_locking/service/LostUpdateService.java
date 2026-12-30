@@ -35,6 +35,7 @@ public class LostUpdateService {
         Thread manager = new Thread(() -> giveRaise(2000), "manager");
         hr.start();
         manager.start();
+        hr.join();
         manager.join();
 
         Integer actual = lostUpdateRepository.findById(PRIYA_ID).orElseThrow().getSalary();
