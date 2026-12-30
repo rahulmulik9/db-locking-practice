@@ -20,4 +20,13 @@ public class StaleFormController {
     public SalaryResponse createStaleFormProblem() {
         return staleFormService.createStaleFormProblem();
     }
+
+
+
+    // http://localhost:8080/stale-form/fix/version
+    // {"before":50000,"expected":57000,"actual":55000}  the Manager is rejected and must open the screen again
+    @GetMapping("/fix/version")
+    public SalaryResponse fixStaleFormWithVersion() {
+        return staleFormService.fixStaleFormWithVersion();
+    }
 }
