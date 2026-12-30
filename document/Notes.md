@@ -12,6 +12,7 @@ Priya's salary is 50,000. HR adds 5,000 and the Manager adds 2,000 at the same t
 | 6. Lock timeout | Nobody waits forever | Second user gets an error |
 | 7. Deadlock, same lock order | Two users don't block each other | Second user still waits |
 | 8. Connection pool, short transaction | Connections are returned quickly | A failed email can't undo the raise |
+| 9. Stale form, version from the screen | An old screen can't overwrite new data | The user must open the screen again |
 
 ---
 
@@ -20,7 +21,7 @@ Priya's salary is 50,000. HR adds 5,000 and the Manager adds 2,000 at the same t
 ```java
 Employee employee = lostUpdateRepository.findById(PRIYA_ID).orElseThrow();
 employee.setSalary(employee.getSalary() + raise);
-        lostUpdateRepository.save(employee);
+lostUpdateRepository.save(employee);
 ```
 
 - Both threads fetch the salary, so both have their own copy of 50,000.
@@ -104,15 +105,15 @@ update versioned_employee set name = ?, salary = ?, version = ? where id = ? and
 
 ```java
 for (int attempt = 1; attempt <= 3; attempt++) {
-        try {
-giveRaise(raise);
+    try {
+        giveRaise(raise);
         return;
-                } catch (ObjectOptimisticLockingFailureException e) {
+    } catch (ObjectOptimisticLockingFailureException e) {
         if (attempt == 3) {
-        throw e;
+            throw e;
         }
-                }
-                }
+    }
+}
 ```
 
 - When the save fails, do everything again: read, calculate and save.
@@ -253,6 +254,76 @@ private String viewSalary() {
 
 ---
 
+## 9. Stale form
+
+HR and the Manager open the same edit screen, and both see 50,000. HR saves 55,000. Later, the Manager saves 52,000 from his old screen.
+
+"Screen" means the edit page in the user's browser. Opening it and clicking Save are two separate requests.
+
+**Problem: only the salary is kept**
+
+```java
+private Integer openScreen() {
+    return versionedEmployeeRepository.findById(PRIYA_ID).orElseThrow().getSalary();   // the version is lost
+}
+
+private void saveScreen(Integer newSalary) {
+    VersionedEmployee employee = versionedEmployeeRepository.findById(PRIYA_ID).orElseThrow();   // reads the latest version, so the version check always passes
+    employee.setSalary(newSalary);
+    versionedEmployeeRepository.save(employee);
+}
+```
+
+In our test, the salary was 52,000. HR's raise was lost with no error, even with `@Version`.
+
+### Don't confuse this with note 3 (optimistic lock)
+
+Both use `@Version`, but the result is different. The version numbers are examples.
+
+**1-lost-update: the Manager saves his OLD object**
+
+- HR and the Manager each have an object of Priya with version 1.
+- HR saves 55,000, and the version becomes 2.
+- The Manager saves 52,000 with version 1. 1 and 2 don't match, so he is **not allowed**.
+- Final salary is 55,000.
+
+**6-stale-form: the Manager saves a NEW object**
+
+- HR and the Manager keep only the salary 50,000, not the object or the version.
+- There is only one row in the database, but each save reads it into a new object.
+- HR saves 55,000, and the version becomes 2.
+- The Manager clicks Save, and the code reads Priya again with version 2.
+- 2 and 2 match, so he **is allowed**. Final salary is 52,000, and HR's raise is lost.
+
+**Fix: the screen keeps the version too**
+
+```java
+private SalaryScreen openScreenWithVersion() {
+    VersionedEmployee employee = versionedEmployeeRepository.findById(PRIYA_ID).orElseThrow();
+    return new SalaryScreen(employee.getSalary(), employee.getVersion());   // the version is kept too
+}
+
+private void saveScreenWithVersion(Integer newSalary, Long screenVersion) {
+    VersionedEmployee employee = versionedEmployeeRepository.findById(PRIYA_ID).orElseThrow();
+    if (!employee.getVersion().equals(screenVersion)) {   // the screen is old, so stop here
+        throw new ObjectOptimisticLockingFailureException(VersionedEmployee.class, PRIYA_ID);
+    }
+    employee.setSalary(newSalary);
+    versionedEmployeeRepository.save(employee);
+}
+```
+
+- The Manager sends 52,000 with version 1. The database has version 2, so he is not allowed. The salary stays 55,000.
+- `@Version` increases the number. We carry the old number and compare it.
+
+✅ **Fixed:** an old screen can't overwrite new data.
+
+❌ **New problem:** the Manager must open the screen again and enter his change again.
+
+➡️ **Next:** a double click gives the raise twice. Duplicate request.
+
+---
+
 ## Remember
 
 - **Atomic:** the database calculates.
@@ -262,3 +333,4 @@ private String viewSalary() {
 - **Lock timeout:** wait at most 2 seconds, then get an error.
 - **Deadlock:** always lock rows in the same order.
 - **Connection pool:** keep transactions short, and do slow work outside them.
+- **Stale form:** send the version to the screen, and compare it when the user saves.
